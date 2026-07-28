@@ -1,0 +1,52 @@
+# Build APK thật trên GitHub Actions — KHÔNG CẦN PC, không cần Android Studio.
+# Đây là cách DUY NHẤT hiện có để biết code Kotlin có build được thật hay không
+# (môi trường code trước đó không có Android SDK để tự kiểm tra).
+#
+# CÁCH DÙNG: sau khi upload code lên GitHub (xem README.md), vào tab "Actions" của
+# repo trên trình duyệt điện thoại — workflow tự chạy mỗi khi có thay đổi trong
+# android-app/. Bấm vào lần chạy mới nhất để xem log lỗi build (nếu có) ngay trên
+# điện thoại. Nếu build thành công, file .apk tải về ở mục "Artifacts" cuối trang.
+name: Build Android APK
+
+on:
+  push:
+    paths:
+      - "android-app.zip"
+      - ".github/workflows/build-apk.yml"
+  workflow_dispatch: # cho phép bấm "Run workflow" thủ công trên giao diện GitHub
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Giải nén android-app.zip (code nằm trong zip — xem README.md)
+        run: unzip -q android-app.zip
+
+      - name: Cài Java 17 (khớp compileOptions trong app/build.gradle.kts)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cài Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Cài Gradle (dự án chưa có gradle-wrapper.jar — xem README.md giải thích lý do)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build APK debug
+        working-directory: android-app
+        run: gradle assembleDebug --stacktrace
+
+      - name: Upload APK (tải về ở mục Artifacts sau khi chạy xong)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-story-app-debug-apk
+          path: android-app/app/build/outputs/apk/debug/*.apk
+          retention-days: 30
